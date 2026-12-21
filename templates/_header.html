@@ -1,0 +1,35 @@
+<nav class="navbar navbar-expand-lg navbar-dark rc-navbar sticky-top">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+      <i class="bi bi-cloud-rain-fill rc-brand-icon" aria-hidden="true"></i>
+      <span>Meghdoot</span>
+    </a>
+    <button
+      class="navbar-toggler"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#mainNav"
+      aria-controls="mainNav"
+      aria-expanded="false"
+      aria-label="Toggle navigation"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav ms-auto gap-1 pt-2 pt-lg-0">
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'home' %}active{% endif %}" {% if active_page == 'home' %}aria-current="page"{% endif %} href="/">Home</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'forecast' %}active{% endif %}" {% if active_page == 'forecast' %}aria-current="page"{% endif %} href="/forecast">Forecast</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'rain_alert' %}active{% endif %}" {% if active_page == 'rain_alert' %}aria-current="page"{% endif %} href="/rain-alert">Rain Alert</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if active_page == 'about' %}active{% endif %}" {% if active_page == 'about' %}aria-current="page"{% endif %} href="/about">About Us</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>

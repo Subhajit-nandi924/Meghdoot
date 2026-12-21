@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About Meghdoot &ndash; Intelligent Weather &amp; Rainfall Prediction System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% include '_header.html' %}
+
+  <main class="container my-4">
+    <!-- Page Header with Natural Landscape Photograph -->
+    <section
+      class="rc-hero-photo mb-4"
+      style="background-image: url('{{ url_for('static', filename='images/india-hills.jpg') }}');"
+    >
+      <div class="rc-hero-inner">
+        <h1 class="h2 fw-bold mb-1">About Meghdoot</h1>
+        <p class="rc-hero-subtitle mb-0">
+          Meghdoot &ndash; Intelligent Weather &amp; Rainfall Prediction System. Reading the Clouds, Revealing Tomorrow.
+        </p>
+      </div>
+    </section>
+
+    <!-- About the Project + Natural Weather Photograph -->
+    <section class="rc-card p-4 mb-4">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+          <h2 class="h5 fw-bold mb-3">
+            <i class="bi bi-cloud-sun text-primary me-2" aria-hidden="true"></i>About the Project
+          </h2>
+          <p class="text-secondary mb-2">
+            Meghdoot is a weather forecasting and rainfall prediction project that provides real-time weather information and Machine Learning-based rainfall predictions.
+          </p>
+          <p class="text-secondary mb-0">
+            It helps users understand weather conditions and plan their daily activities.
+          </p>
+        </div>
+        <div class="col-lg-5">
+          <img
+            src="{{ url_for('static', filename='images/about-weather.jpg') }}"
+            alt="Natural cloud sky over Indian green mountain landscape"
+            class="rc-side-photo"
+          >
+        </div>
+      </div>
+    </section>
+
+    <div class="row g-4 mb-4">
+      <!-- Project Objectives -->
+      <div class="col-lg-6">
+        <div class="rc-card p-4 h-100">
+          <h2 class="h5 fw-bold mb-3">
+            <i class="bi bi-bullseye text-primary me-2" aria-hidden="true"></i>Project Objectives
+          </h2>
+          <ul class="list-unstyled text-secondary mb-0">
+            <li class="mb-2"><i class="bi bi-check2-circle text-primary me-2" aria-hidden="true"></i>Provide real-time weather information.</li>
+            <li class="mb-2"><i class="bi bi-check2-circle text-primary me-2" aria-hidden="true"></i>Predict rainfall using Machine Learning.</li>
+            <li class="mb-2"><i class="bi bi-check2-circle text-primary me-2" aria-hidden="true"></i>Display rainfall probability.</li>
+            <li class="mb-2"><i class="bi bi-check2-circle text-primary me-2" aria-hidden="true"></i>Help users understand upcoming weather conditions.</li>
+            <li><i class="bi bi-check2-circle text-primary me-2" aria-hidden="true"></i>Support weather searches across Indian locations.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- How It Works -->
+      <div class="col-lg-6">
+        <div class="rc-card p-4 h-100">
+          <h2 class="h5 fw-bold mb-3">
+            <i class="bi bi-signpost-split text-primary me-2" aria-hidden="true"></i>How It Works
+          </h2>
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <div class="rc-soft-card">
+                <div class="small fw-bold text-primary">Step 1</div>
+                <div class="small text-secondary mt-1">Search any Indian city, town, locality, or PIN code.</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="rc-soft-card">
+                <div class="small fw-bold text-primary">Step 2</div>
+                <div class="small text-secondary mt-1">Fetch real-time weather and forecast API data by coordinates.</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="rc-soft-card">
+                <div class="small fw-bold text-primary">Step 3</div>
+                <div class="small text-secondary mt-1">Evaluate humidity, pressure, clouds, wind, and dew point in ML.</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="rc-soft-card">
+                <div class="small fw-bold text-primary">Step 4</div>
+                <div class="small text-secondary mt-1">Present Rain / No Rain prediction, probability, and alerts clearly.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contact Information -->
+    <section class="rc-card p-4">
+      <h2 class="h5 fw-bold mb-3">
+        <i class="bi bi-chat-dots text-primary me-2" aria-hidden="true"></i>Contact Us
+      </h2>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="rc-soft-card d-flex align-items-center gap-3">
+            <i class="bi bi-telephone-fill fs-4 text-primary flex-shrink-0" aria-hidden="true"></i>
+            <div>
+              <div class="rc-metric-label">Mobile</div>
+              <a href="tel:+917029001906" class="fw-semibold text-decoration-none text-dark">+91 7029001906</a>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="rc-soft-card d-flex align-items-center gap-3">
+            <i class="bi bi-envelope-fill fs-4 text-primary flex-shrink-0" aria-hidden="true"></i>
+            <div>
+              <div class="rc-metric-label">Email</div>
+              <a href="mailto:subhajitn335@gmail.com" class="fw-semibold text-decoration-none text-dark">subhajitn335@gmail.com</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  {% include '_footer.html' %}
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

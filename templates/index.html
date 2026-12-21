@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meghdoot &ndash; Intelligent Weather &amp; Rainfall Prediction System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% include '_header.html' %}
+
+  <main class="container my-4">
+    <!-- Hero Section with Natural Weather Photograph & Location Search -->
+    <section
+      class="rc-hero-photo mb-4"
+      style="background-image: url('{{ url_for('static', filename='images/home-sky.jpg') }}');"
+    >
+      <div class="rc-hero-inner">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-6">
+            <div class="small fw-semibold text-info mb-1">Meghdoot &ndash; Intelligent Weather &amp; Rainfall Prediction System</div>
+            <h1 class="h2 fw-bold mb-2">Know Your Weather, Plan Your Day</h1>
+            <p class="rc-hero-subtitle mb-0">
+              Reading the Clouds, Revealing Tomorrow. Get real-time weather updates and intelligent rainfall predictions for locations across India.
+            </p>
+          </div>
+          <div class="col-lg-6">
+            <form id="weatherSearchForm" data-initial-city="{{ selected_city }}" class="d-flex flex-column flex-sm-row gap-2">
+              <div class="rc-search-wrap">
+                <div class="input-group input-group-lg">
+                  <span class="input-group-text bg-white border-end-0 text-muted">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                  </span>
+                  <input
+                    type="text"
+                    id="cityInput"
+                    class="form-control border-start-0"
+                    placeholder="Enter Indian city, town, locality, or PIN code..."
+                    aria-label="Indian location name"
+                    autocomplete="off"
+                    required
+                  >
+                </div>
+                <div id="citySuggestions" class="rc-suggestions d-none" role="listbox" aria-label="Indian location suggestions"></div>
+              </div>
+              <button type="submit" class="btn btn-lg rc-search-btn px-4 text-nowrap">
+                Search Weather
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Quick Popular Cities -->
+        <div class="mt-3 pt-3 border-top border-light border-opacity-25">
+          <span class="small text-light me-2">Popular Locations:</span>
+          <div class="d-inline-flex flex-wrap gap-2 mt-1">
+            {% for city in cities %}
+            <button type="button" class="btn btn-sm rc-city-btn" data-city="{{ city }}">{{ city }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Initial Welcome Guide (shown before first search) -->
+    <section id="weatherIntro" class="mb-4">
+      <div class="rc-card p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h5 fw-bold mb-1">Weather Monitoring &amp; ML Rainfall Prediction</h2>
+            <p class="text-secondary small mb-0">
+              Search any city, town, district, locality, or 6-digit PIN code in India to check live conditions and run the Machine Learning rain prediction model.
+            </p>
+          </div>
+          <span class="badge text-bg-light border text-secondary">India Coverage</span>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-4">
+            <div class="rc-soft-card">
+              <div class="fw-semibold mb-1">
+                <i class="bi bi-thermometer-sun text-primary me-2" aria-hidden="true"></i>Current Weather Readings
+              </div>
+              <p class="small text-secondary mb-0">
+                View real-time temperature, feels-like value, humidity, wind speed, atmospheric pressure, and cloud cover.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="rc-soft-card">
+              <div class="fw-semibold mb-1">
+                <i class="bi bi-cloud-rain-heavy text-primary me-2" aria-hidden="true"></i>AI-Powered Rain Prediction
+              </div>
+              <p class="small text-secondary mb-0">
+                Classifies whether atmospheric conditions indicate <strong>Rain Expected</strong> or <strong>No Rain Expected</strong> with calibrated probability.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="rc-soft-card">
+              <div class="fw-semibold mb-1">
+                <i class="bi bi-calendar3 text-primary me-2" aria-hidden="true"></i>5-Day Forecast &amp; Alerts
+              </div>
+              <p class="small text-secondary mb-0">
+                Check multi-day projections on the <a href="/forecast" class="text-decoration-none fw-semibold">Forecast</a> page and warnings on <a href="/rain-alert" class="text-decoration-none fw-semibold">Rain Alert</a>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Indicator -->
+    <div id="weatherLoading" class="text-center py-5 d-none">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading weather data...</span>
+      </div>
+      <p class="mt-2 text-secondary fw-medium">Fetching live weather data and computing ML rainfall prediction...</p>
+    </div>
+
+    <!-- Friendly Error Alert -->
+    <div id="weatherError" class="alert alert-danger d-none" role="alert"></div>
+
+    <!-- API Notice Banner -->
+    <div id="weatherNotice" class="alert alert-info d-none" role="alert"></div>
+
+    <!-- Live Weather & ML Prediction Results -->
+    <section id="weatherDashboard" class="d-none mb-4">
+      <!-- Main Highlight: AI-Powered ML Rain Prediction -->
+      <section class="rc-ml-highlight p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <span class="badge bg-primary mb-2">Machine Learning Prediction</span>
+            <h2 class="h4 fw-bold mb-1">AI-Powered Rain Prediction</h2>
+            <p class="text-secondary small mb-0">
+              Predict rainfall using Machine Learning and real-time weather conditions.
+            </p>
+          </div>
+          <span id="resPredBadge" class="rc-badge-clear">--</span>
+        </div>
+
+        <div class="row g-3 align-items-stretch mb-3">
+          <div class="col-lg-5">
+            <div class="rc-ml-result-box h-100 d-flex align-items-center gap-3">
+              <div class="flex-shrink-0">
+                <i id="resPredIcon" class="bi bi-cloud-sun-fill fs-1 text-primary" aria-hidden="true"></i>
+              </div>
+              <div>
+                <div class="rc-metric-label">Prediction Result</div>
+                <div id="resPredHeadline" class="h4 fw-bold mb-1">--</div>
+                <div id="resPredLocationContext" class="small text-secondary"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-4">
+            <div class="rc-ml-stat-card d-flex flex-column justify-content-center">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="rc-metric-label">Rain Probability</span>
+                <span id="resPredProb" class="h3 fw-bold text-primary mb-0">0%</span>
+              </div>
+              <div class="progress mb-2" style="height: 10px;">
+                <div
+                  id="resProbBar"
+                  class="progress-bar bg-primary"
+                  role="progressbar"
+                  style="width: 0%;"
+                  aria-valuenow="0"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                ></div>
+              </div>
+              <div id="resPredThreshold" class="small text-muted"></div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="rc-ml-stat-card d-flex flex-column justify-content-center">
+              <div class="rc-metric-label"><i class="bi bi-droplet me-1" aria-hidden="true"></i>Rainfall (API)</div>
+              <div id="resActualRain" class="h5 fw-bold mt-1 mb-1">--</div>
+              <div id="resRainNote" class="small text-muted">Reported from live observation</div>
+            </div>
+          </div>
+        </div>
+
+        <p id="resPredExplanation" class="small text-secondary mb-1"></p>
+        <p id="resPredModel" class="small text-muted mb-0"></p>
+      </section>
+
+      <!-- Current Weather Section -->
+      <section class="rc-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-3 border-bottom">
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <h2 id="resCityTitle" class="h4 fw-bold mb-0">Location, India</h2>
+              <span id="resDataSource" class="badge text-bg-light border text-secondary"></span>
+            </div>
+            <p id="resObservedAt" class="small text-muted mb-1"></p>
+            <div class="d-flex flex-wrap align-items-center gap-3 small text-secondary">
+              <span id="resCoords"></span>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <a id="goToForecastBtn" href="/forecast" class="btn btn-outline-primary btn-sm px-3 fw-medium">
+              <i class="bi bi-calendar-week me-1" aria-hidden="true"></i>Forecast
+            </a>
+            <a id="goToAlertBtn" href="/rain-alert" class="btn btn-primary btn-sm px-3 fw-medium">
+              <i class="bi bi-cloud-rain me-1" aria-hidden="true"></i>Rain Alert
+            </a>
+          </div>
+        </div>
+
+        <!-- Primary Temperature Display + Core Metric Cards -->
+        <div class="row g-3 align-items-stretch mb-3">
+          <div class="col-lg-4">
+            <div class="rc-soft-card d-flex align-items-center justify-content-between gap-3">
+              <div>
+                <div class="rc-metric-label">Current Temperature</div>
+                <div id="resTemp" class="rc-hero-temp my-1">--</div>
+                <div id="resDescription" class="fw-semibold text-primary">--</div>
+                <div id="resFeelsLike" class="small text-secondary mt-1"></div>
+              </div>
+              <img
+                id="resWeatherIcon"
+                src=""
+                alt=""
+                width="76"
+                height="76"
+                class="d-none bg-white rounded-circle border p-1 flex-shrink-0"
+              >
+            </div>
+          </div>
+
+          <div class="col-lg-8">
+            <div class="row g-3 h-100">
+              <div class="col-6 col-md-4">
+                <div class="rc-metric-card">
+                  <div class="rc-metric-label"><i class="bi bi-thermometer-half me-1 text-primary" aria-hidden="true"></i>Feels Like</div>
+                  <div id="resFeelsLikeMetric" class="rc-metric-value">--</div>
+                  <div class="small text-muted mt-1">Apparent temp</div>
+                </div>
+              </div>
+              <div class="col-6 col-md-4">
+                <div class="rc-metric-card">
+                  <div class="rc-metric-label"><i class="bi bi-droplet-half me-1 text-primary" aria-hidden="true"></i>Humidity</div>
+                  <div id="resHumidity" class="rc-metric-value">--</div>
+                  <div class="small text-muted mt-1">Relative moisture</div>
+                </div>
+              </div>
+              <div class="col-6 col-md-4">
+                <div class="rc-metric-card">
+                  <div class="rc-metric-label"><i class="bi bi-wind me-1 text-primary" aria-hidden="true"></i>Wind Speed</div>
+                  <div id="resWind" class="rc-metric-value">--</div>
+                  <div id="resWindDir" class="small text-muted mt-1"></div>
+                </div>
+              </div>
+              <div class="col-6 col-md-4">
+                <div class="rc-metric-card">
+                  <div class="rc-metric-label"><i class="bi bi-speedometer2 me-1 text-primary" aria-hidden="true"></i>Pressure</div>
+                  <div id="resPressure" class="rc-metric-value">--</div>
+                  <div class="small text-muted mt-1">Sea-level (hPa)</div>
+                </div>
+              </div>
+              <div class="col-6 col-md-4">
+                <div class="rc-metric-card">
+                  <div class="rc-metric-label"><i class="bi bi-clouds me-1 text-primary" aria-hidden="true"></i>Cloud Cover</div>
+                  <div id="resClouds" class="rc-metric-value">--</div>
+                  <div class="small text-muted mt-1">Sky cloudiness</div>
+                </div>
+              </div>
+              <div class="col-6 col-md-4">
+                <div class="rc-metric-card">
+                  <div class="rc-metric-label"><i class="bi bi-moisture me-1 text-primary" aria-hidden="true"></i>Dew Point</div>
+                  <div id="resDewPoint" class="rc-metric-value">--</div>
+                  <div id="resDewPointSource" class="small text-muted mt-1">Derived</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Today's Weather Summary -->
+        <div class="rc-summary-box">
+          <div class="fw-semibold small text-uppercase text-primary mb-1">
+            <i class="bi bi-journal-text me-1" aria-hidden="true"></i>Today's Weather Summary
+          </div>
+          <p id="resTodaySummary" class="mb-0 text-secondary">--</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- Helpful Key Weather Reference (concise, natural student guide) -->
+    <section class="rc-card p-4 mb-4">
+      <h2 class="h5 fw-bold mb-3">
+        <i class="bi bi-info-circle text-primary me-2" aria-hidden="true"></i>How Meghdoot Reads Weather Signals
+      </h2>
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Weather Factor</th>
+              <th>What It Indicates</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="fw-semibold">Humidity &amp; Dew Point</td>
+              <td class="text-secondary">High relative humidity (&ge; 75%) and a narrow gap between temperature and dew point (&le; 3 &deg;C) show air near saturation.</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">Atmospheric Pressure</td>
+              <td class="text-secondary">Lower sea-level pressure (&le; 1005 hPa) typically supports cloud formation and wet weather systems.</td>
+            </tr>
+            <tr>
+              <td class="fw-semibold">Cloud Cover &amp; Wind</td>
+              <td class="text-secondary">Dense clouds combined with moisture-bearing winds increase the chance of rainfall across Indian regions.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Indian Weather Diversity Photo Showcase -->
+    <section class="rc-card p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h5 fw-bold mb-0">
+          <i class="bi bi-images text-primary me-2" aria-hidden="true"></i>Weather Patterns Across India
+        </h2>
+        <span class="small text-muted">Observed sky &amp; monsoon conditions tracked by Meghdoot</span>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="rc-metric-card p-3">
+            <img
+              src="{{ url_for('static', filename='images/about-weather.jpg') }}"
+              alt="Fair-weather cumulus clouds under open sunny skies"
+              class="rc-gallery-img mb-2"
+            >
+            <div class="fw-semibold small text-dark">Clear &amp; Fair Skies</div>
+            <p class="small text-secondary mb-0 mt-1">Low humidity and scattered fair-weather clouds typically signal dry conditions.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="rc-metric-card p-3">
+            <img
+              src="{{ url_for('static', filename='images/rain-monsoon.jpg') }}"
+              alt="Monsoon rain clouds over Indian fields and coastal hills"
+              class="rc-gallery-img mb-2"
+            >
+            <div class="fw-semibold small text-dark">Monsoon Cloud Build-Up</div>
+            <p class="small text-secondary mb-0 mt-1">Dense cloud systems paired with falling pressure and high moisture drive Indian rainfall.</p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="rc-metric-card p-3">
+            <img
+              src="{{ url_for('static', filename='images/india-hills.jpg') }}"
+              alt="Misty green tea slopes of Munnar in the Western Ghats"
+              class="rc-gallery-img mb-2"
+            >
+            <div class="fw-semibold small text-dark">Misty &amp; Hill Landscapes</div>
+            <p class="small text-secondary mb-0 mt-1">Hill fog and cool winter mist are separated from rain clouds using dew point and season data.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  {% include '_footer.html' %}
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

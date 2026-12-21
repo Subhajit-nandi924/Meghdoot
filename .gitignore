@@ -1,0 +1,27 @@
+# Environment variables and API secrets
+.env
+.env.*
+!.env.example
+
+# Python bytecode caches and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Generated historical weather dataset & local SQLite logs
+dataset/*.csv
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# OS / IDE / temporary files
+desktop.ini
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/

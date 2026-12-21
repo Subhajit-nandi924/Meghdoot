@@ -1,0 +1,368 @@
+================================================================================
+RainCast AI - Complete Beginner-Friendly Explanation Guide
+Tagline: "Smart Weather Insights and Rainfall Prediction for India"
+================================================================================
+
+1. WHAT IS RAINCAST AI?
+--------------------------------------------------------------------------------
+RainCast AI is a Python + Machine Learning web application designed exclusively
+for India. It lets a user search any Indian city (such as Kolkata, Delhi,
+Mumbai, Chennai, Bengaluru, Hyderabad, Pune, Durgapur, Asansol, Jaipur, or
+Lucknow) and immediately see:
+  1) Real-time live weather (temperature, humidity, wind speed, wind direction,
+     atmospheric pressure, cloud cover, and dew point).
+  2) Actual current rainfall reported by the live weather API (if any).
+  3) Machine Learning prediction ("Rain Likely" or "No Rain Likely") plus a
+     rainfall probability percentage and a simple English explanation.
+  4) Upcoming 3-hourly weather forecast cards (/forecast).
+  5) Forecast-based Rain Alert dashboard (/rain-alert) showing alert level,
+     provider forecast metrics, and a separate ML current-conditions reference.
+
+IMPORTANT DISTINCTION IN RAINCAST AI:
+- "Actual Current Rainfall" = What weather sensors/APIs report right now.
+- "ML Rainfall Prediction"  = What our trained Scikit-learn model estimates
+  from current atmospheric conditions (temperature, humidity, pressure, wind,
+  clouds, dew point, season, city). It is NOT a guaranteed future forecast.
+- "Weather Forecast"        = Official future 3-hourly predictions from the API.
+
+
+2. HOW THE WHOLE SYSTEM WORKS (STEP-BY-STEP FLOW)
+--------------------------------------------------------------------------------
+Imagine a user opens http://127.0.0.1:5000, types "Kolkata", and clicks
+"Check Weather". Here is everything that happens behind the scenes in order:
+
+STEP 1 - Browser & Frontend (index.html + style.css + script.js)
+  - The user sees a clean white/navy/light-blue webpage styled with Bootstrap 5
+    and custom CSS (static/style.css).
+  - When the user submits the search form or clicks a quick city button,
+    static/script.js prevents a full page reload, shows a loading spinner, and
+    calls our backend endpoint using JavaScript's fetch() function:
+      GET /api/predict?city=Kolkata
+
+STEP 2 - Web Server Routing (app.py using Flask)
+  - Flask receives the HTTP request at /api/predict.
+  - app.py extracts city="Kolkata" from the URL query string.
+  - First, app.py calls get_current_weather("Kolkata") inside weather.py.
+
+STEP 3 - Fetching Genuine Live Indian Weather (weather.py)
+  - weather.py reads OPENWEATHER_API_KEY from the .env file using python-dotenv.
+  - It validates that the query is strictly for India (rejects queries like
+    "London, UK" with HTTP 400).
+  - PRIMARY API: It sends an HTTP GET request (via the requests library) to:
+      https://api.openweathermap.org/data/2.5/weather?q=Kolkata,IN&units=metric
+  - AUTOMATIC REAL-DATA FALLBACK:
+    Sometimes a newly created OpenWeatherMap API key takes 10 minutes to 2 hours
+    to activate on OpenWeatherMap's servers (and until then OpenWeatherMap
+    returns HTTP 401 "Invalid API key").
+    Instead of blocking the user with an error screen, weather.py automatically
+    switches to Open-Meteo's free, keyless live weather APIs:
+      1) Geocoding API (https://geocoding-api.open-meteo.com/v1/search)
+         filtered strictly to countryCode=IN to get the Indian city's exact
+         latitude and longitude.
+      2) Forecast/Current API (https://api.open-meteo.com/v1/forecast)
+         using timezone=Asia/Kolkata to get genuine live weather.
+    A blue notice banner appears in the UI letting the user know Open-Meteo is
+    temporarily serving live data until the OpenWeatherMap key finishes
+    activating. Once the OpenWeatherMap key returns HTTP 200, weather.py uses
+    OpenWeatherMap automatically without any code change.
+  - Note: If the user searches a fake city name like "XyzNotACity", BOTH APIs
+    return 404 and the app displays a friendly "City not found in India" error.
+    RainCast AI NEVER invents fake or random weather numbers.
+
+STEP 4 - Machine Learning Inference (predict.py)
+  - app.py passes the live weather dictionary to predict_rainfall(weather_data).
+  - predict.py loads models/rainfall_model.pkl (once into memory using joblib).
+  - Feature checking (no silent fake substitution!):
+    * If dew_point is not supplied by the live API (OpenWeatherMap 2.5 does
+      not return dew point directly), predict.py calculates it physically from
+      temperature and relative humidity using the Magnus-Tetens meteorological
+      formula.
+    * If previous_rainfall is unavailable from the live current-weather API,
+      predict.py does NOT guess 0 or insert a fake average. Instead, it selects
+      the matching "fallback_model" inside rainfall_model.pkl that was trained
+      explicitly WITHOUT the previous_rainfall column.
+  - The model pipeline automatically scales numerical values, one-hot encodes
+    categorical values (wind_direction, season, city), and computes:
+    * Class prediction: "Rain Likely" (1) or "No Rain Likely" (0)
+    * Probability percentage (via predict_proba)
+    * A plain-English explanation summarizing humidity, cloud cover, dew-point
+      spread, pressure, and Indian season.
+
+STEP 5 - Sending JSON Back & Updating the Page
+  - app.py returns JSON containing both "weather" and "prediction" to the
+    browser.
+  - static/script.js hides the spinner and fills in the Metric Cards, the Actual
+    Current Rainfall card, the ML Prediction card + probability progress bar,
+    and updates the "View Official 5-Day Forecast" link for that city.
+
+
+3. FILE-BY-FILE EXPLANATION OF THE PROJECT
+--------------------------------------------------------------------------------
+RainCast_AI/
+  app.py
+    - The main Flask web server.
+    - Serves the 4 HTML pages:
+        / and /weather -> templates/index.html
+        /forecast      -> templates/forecast.html
+        /rain-alert    -> templates/rain_alert.html
+        /about         -> templates/about.html
+    - Exposes JSON APIs:
+        /api/weather    -> live current weather JSON
+        /api/forecast   -> upcoming 3-hourly forecast JSON
+        /api/rain-alert -> forecast-based rain alert + separate ML reference
+        /api/predict    -> live weather + ML prediction (GET) or direct JSON
+                           parameter prediction (POST)
+
+  weather.py
+    - Handles all external weather API communication and validation.
+    - Converts wind speed from m/s to km/h (for OpenWeatherMap), wind degrees
+      (0-360) to 8-point compass directions (N, NE, E, SE, S, SW, W, NW), and
+      UTC timestamps to Indian Standard Time (IST = UTC + 5:30).
+    - Maps calendar months to Indian seasons: Winter (Dec-Feb), Summer
+      (Mar-May), Monsoon (Jun-Sep), Post-Monsoon (Oct-Nov).
+
+  train_model.py
+    - Offline training script (run once to build the dataset & ML model).
+    - Downloads 4 full years (2022-01-01 to 2025-12-31) of real historical
+      Indian weather data across 18 diverse Indian climate regions using
+      Open-Meteo Archive (ECMWF ERA5 reanalysis) -> dataset/indian_weather.csv.
+    - Cleans missing/invalid values, removes duplicates, splits data
+      chronologically (2022-2023 train, 2024 validation/tuning/calibration,
+      2025 untouched held-out test) to prevent temporal data leakage.
+    - Compares 5 algorithms (Logistic Regression, Random Forest, Extra Trees,
+      Gradient Boosting, XGBoost), tunes hyperparameters, applies Isotonic
+      probability calibration, optimizes threshold, and saves the winning bundle
+      to models/rainfall_model.pkl + writes MODEL_EVALUATION_REPORT.md.
+
+  predict.py
+    - Loads models/rainfall_model.pkl using Joblib and shares identical
+      feature engineering (engineer_features) with train_model.py.
+    - Validates required live features, computes dew point via Magnus-Tetens
+      when omitted, runs predict_proba(), and formats a clear explanation.
+
+  dataset/indian_weather.csv
+    - 105,192 real historical 6-hourly weather observations across 18 Indian
+      regions (Kolkata, Delhi, Mumbai, Chennai, Bengaluru, Hyderabad, Pune,
+      Durgapur, Asansol, Jaipur, Lucknow, Guwahati, Cherrapunji, Kochi,
+      Ahmedabad, Bhopal, Patna, Dehradun).
+
+  models/rainfall_model.pkl
+    - Binary file saved by Joblib containing:
+      * "model": Calibrated XGBoost (Tuned B) pipeline with rainfall history
+      * "fallback_model": Calibrated XGBoost (Tuned B) Live-API pipeline
+        trained strictly without rainfall history (for live API requests)
+      * Validated thresholds, comparison metrics, calibration summary, and
+        dataset info.
+
+  templates/index.html
+    - Page 1 (Home): Hero search bar, city quick buttons, live weather cards,
+      actual rainfall box, and ML rainfall prediction box.
+
+  templates/forecast.html
+    - Page 2 (Weather Forecast): Search any Indian city to view upcoming
+      3-hourly forecast cards (date/time IST, temp, humidity, rain chance %,
+      rain volume mm, wind speed).
+
+  templates/rain_alert.html
+    - Page 3 (Rain Alert): Search Indian cities for forecast-based Rain Alert
+      status (High/Moderate/Low/No Rain Expected), weather info cards, and
+      upcoming rainfall conditions separate from current-weather ML output.
+
+  templates/about.html
+    - Page 4 (About Us): Project introduction, mission, offerings, tech stack,
+      and step-by-step workflow.
+
+  static/style.css
+    - Custom theme CSS: Dark Navy Blue (#0f2942), White (#ffffff), and Light
+      Blue weather cards (#eaf4ff), rounded corners, clean spacing.
+
+  static/script.js
+    - Client-side JavaScript that handles search forms, quick city buttons,
+      loading spinners, error/notice banners, HTML escaping (XSS safety), and
+      rendering live weather and forecast cards dynamically.
+
+  .env and .env.example
+    - .env holds your private OpenWeatherMap API key and Flask secret key.
+    - .env.example is a safe template showing which variables are needed
+      without exposing private keys.
+
+  requirements.txt
+    - Exact list of Python packages and versions needed to run the project.
+
+  README.md
+    - Project overview, installation steps, training instructions, and usage.
+
+
+4. WHICH LIBRARY IS USED FOR WHOM (DEEP BREAKDOWN)
+--------------------------------------------------------------------------------
+
+A. BACKEND & WEB FRAMEWORK LIBRARIES
+------------------------------------
+1) Flask (version 3.1.3)
+   - Used in: app.py
+   - Purpose: Python micro web framework that creates our local web server on
+     port 5000.
+   - Specific tools used:
+     * Flask(__name__): Creates the web application instance.
+     * @app.route(...): Maps URLs like "/" or "/forecast" to Python functions.
+     * render_template(): Renders HTML files inside templates/ and injects
+       Python variables (such as city list or dataset info) using Jinja2.
+     * request: Reads URL query parameters like ?city=Kolkata or JSON POST
+       bodies.
+     * jsonify(): Converts Python dictionaries into JSON responses for JavaScript
+       and API consumers.
+
+2) Requests (version 2.32.5)
+   - Used in: weather.py, train_model.py
+   - Purpose: Makes HTTP GET calls from Python to external REST APIs over the
+     internet.
+   - Specific uses:
+     * Calls OpenWeatherMap Current & Forecast APIs.
+     * Calls Open-Meteo Geocoding, Live Forecast, and Historical Archive APIs.
+     * Enforces timeout=10 (or 60 during historical download) so the app never
+       hangs forever if the internet is slow, and inspects response.status_code
+       (200, 401, 404, 429) for proper error handling.
+
+3) Python-dotenv (version 1.2.4)
+   - Used in: app.py, weather.py
+   - Purpose: Keeps secrets (like OPENWEATHER_API_KEY and SECRET_KEY) out of
+     source code by reading them from the .env file into environment variables.
+   - Specific uses:
+     * load_dotenv(override=True): Reads .env fresh so updating your API key in
+       .env works right away without hardcoding keys in Python files.
+
+B. DATA PROCESSING & MACHINE LEARNING LIBRARIES
+---------------------------------------------
+4) Pandas (version 3.0.0)
+   - Used in: train_model.py, predict.py
+   - Purpose: Handles tabular data (CSV loading, cleaning, time-series
+     shifting, and building prediction input tables).
+   - Specific uses:
+     * pd.read_csv(): Loads dataset/indian_weather.csv.
+     * drop_duplicates(): Removes duplicate (city, date) records.
+     * pd.to_datetime(): Parses timestamp strings for chronological sorting and
+       splitting.
+     * shift() and rolling(): Computes "previous_rainfall" strictly from hours
+       BEFORE timestamp t (preventing data leakage).
+     * pd.DataFrame([...]): Formats live weather readings into a 1-row table
+       whose column names match what the Scikit-learn pipeline expects.
+
+5) NumPy (version 2.4.2)
+   - Used in: train_model.py
+   - Purpose: Fast numerical arrays and math operations under the hood of Pandas
+     and Scikit-learn.
+   - Specific uses:
+     * np.nan to mark missing values cleanly before imputation.
+     * np.mean() to average cross-validation F1-scores.
+
+6) Scikit-learn (v1.8.0) & XGBoost (v3.4.1)
+   - Used in: train_model.py (training, tuning, calibration, evaluation) and
+     predict.py (inference via saved Pipeline)
+   - Purpose: Core Machine Learning libraries for preprocessing, model training,
+     probability calibration, time-series validation, and accuracy metrics.
+   - Components used and why:
+     * SimpleImputer: Fills missing numeric values with the training median and
+       missing categorical values with the most frequent category (never peeking
+       at test data).
+     * StandardScaler: Rescales numbers to zero mean and unit variance.
+     * OneHotEncoder(handle_unknown="ignore"): Converts wind_direction & season
+       into binary columns safely for unseen inputs.
+     * ColumnTransformer & Pipeline: Chains preprocessing + classifier so all
+       statistics are learned ONLY from training data (zero leakage).
+     * LogisticRegression, RandomForestClassifier, ExtraTreesClassifier,
+       HistGradientBoostingClassifier, XGBClassifier (selected winner after
+       tuning on 2024 validation PR-AUC).
+     * CalibratedClassifierCV (Isotonic) & TimeSeriesSplit: Calibrates raw
+       model probabilities so predicted percentages reflect real rainfall rates.
+     * accuracy_score, precision_score, recall_score, f1_score, roc_auc_score,
+       average_precision_score (PR-AUC), brier_score_loss, confusion_matrix.
+
+7) Joblib (version 1.5.3)
+   - Used in: train_model.py, predict.py
+   - Purpose: Saves the calibrated XGBoost pipelines to models/rainfall_model.pkl
+     and loads them in milliseconds when Flask starts without retraining on
+     105,192 rows per request.
+
+C. PYTHON BUILT-IN STANDARD LIBRARY MODULES
+-------------------------------------------
+8) os
+   - Used in: app.py, train_model.py, predict.py, weather.py
+   - Purpose: Builds safe cross-platform file paths (os.path.join) and reads
+     environment variables (os.getenv).
+
+9) math
+   - Used in: predict.py
+   - Purpose: Provides math.log() for the thermodynamic Magnus-Tetens dew-point
+     equation when OpenWeatherMap omits dew point.
+
+10) datetime (datetime, timedelta, timezone)
+    - Used in: weather.py
+    - Purpose: Converts API UTC Unix timestamps into readable Indian Standard
+      Time (IST = UTC + 5 hours 30 minutes) and derives the current month and
+      Indian season.
+
+D. FRONTEND LIBRARIES (LOADED IN BROWSER)
+-----------------------------------------
+11) Bootstrap 5 (v5.3.3 CDN) & Bootstrap Icons (v1.11.3 CDN)
+    - Used in: index.html, forecast.html, rain_alert.html, about.html
+    - Purpose: Provides the responsive grid (mobile + desktop), navigation bar,
+      buttons, progress bar, loading spinner, alert boxes, and clean small icons
+      without writing heavy custom layout CSS.
+
+12) HTML5 / CSS3 / Vanilla JavaScript (Fetch API)
+    - Used in: templates/*.html, static/style.css, static/script.js
+    - Purpose: Structure, navy/white/light-blue styling, and asynchronous API
+      calls so users get smooth instant updates without page reloads.
+
+
+5. HOW THE MACHINE LEARNING MODEL WORKS IN DETAIL
+--------------------------------------------------------------------------------
+1) Target Definition:
+   - Rain Likely (1) = At least 0.2 mm of measurable rainfall occurred in the
+     3-hour window starting at observation time t.
+   - No Rain Likely (0) = Less than 0.2 mm of rain.
+   - Across 105,192 Indian observations (2022-2025), 78.40% are dry and 21.60%
+     are rainy. We track PR-AUC, F1-score, Precision, Recall, ROC-AUC, and Brier
+     score rather than claiming unrealistic 100% accuracy.
+
+2) Preventing Data Leakage:
+   - Never use target rainfall_mm as an input feature.
+   - "previous_rainfall" and "prev_24h_rainfall" strictly sum rain from hours
+     BEFORE time t.
+   - Chronological 3-way split: 2022-2023 train, 2024 validation/calibration,
+     and 2025 untouched held-out test set.
+
+3) Why Two Models Are Stored in rainfall_model.pkl:
+   - "model": Calibrated XGBoost pipeline using live weather + 6h/24h rainfall
+     history (used when recent rainfall history is supplied).
+   - "fallback_model": Calibrated XGBoost Live-API pipeline trained strictly on
+     the 18 live-compatible features (including dew_point_spread,
+     humidity_cloud_index, cyclical wind/month/hour, latitude, longitude)
+     WITHOUT rainfall history, so live OpenWeatherMap requests never substitute
+     arbitrary history values.
+
+4) See MODEL_EVALUATION_REPORT.md for complete Before vs. After metrics.
+
+
+6. HOW TO RUN & MAINTAIN RAINCAST AI
+--------------------------------------------------------------------------------
+1) Put your OpenWeatherMap API key in .env:
+     OPENWEATHER_API_KEY=your_key_here
+   (Note: New OpenWeatherMap keys require email verification and can take
+   10-120 minutes to activate on their servers. During that wait, RainCast AI
+   automatically uses Open-Meteo's live Indian weather API so everything still
+   works cleanly.)
+
+2) Start the Flask server (use the full Python path on Windows if the Microsoft
+   Store python alias blocks `python`):
+     C:\Users\ASUS\AppData\Local\Python\bin\python.exe app.py
+
+3) Open in browser:
+     http://127.0.0.1:5000
+
+4) To retrain the ML model anytime:
+     C:\Users\ASUS\AppData\Local\Python\bin\python.exe train_model.py
+
+================================================================================
+End of RainCast AI Guide
+================================================================================

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rain Alerts &amp; Updates - Meghdoot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% include '_header.html' %}
+
+  <main class="container my-4">
+    <!-- Page Header & Search with Atmospheric Monsoon Photograph -->
+    <section
+      class="rc-hero-photo mb-4"
+      style="background-image: url('{{ url_for('static', filename='images/india-evening.jpg') }}');"
+    >
+      <div class="rc-hero-inner">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-6">
+            <h1 class="h2 fw-bold mb-1">
+              <i class="bi bi-cloud-rain me-2" aria-hidden="true"></i>Rain Alerts &amp; Updates
+            </h1>
+            <p class="rc-hero-subtitle mb-0">
+              Stay informed about upcoming rainfall conditions, rain probability, and expected rainfall levels across India.
+            </p>
+          </div>
+          <div class="col-lg-6">
+            <form id="rainAlertSearchForm" data-initial-city="{{ selected_city }}" class="d-flex flex-column flex-sm-row gap-2">
+              <div class="rc-search-wrap">
+                <div class="input-group input-group-lg">
+                  <span class="input-group-text bg-white border-end-0 text-muted">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                  </span>
+                  <input
+                    type="text"
+                    id="rainAlertCityInput"
+                    class="form-control border-start-0"
+                    placeholder="Enter Indian city, town, locality, or PIN code..."
+                    aria-label="Indian location name"
+                    autocomplete="off"
+                    required
+                  >
+                </div>
+                <div id="rainAlertSuggestions" class="rc-suggestions d-none" role="listbox" aria-label="Indian location suggestions"></div>
+              </div>
+              <button type="submit" class="btn btn-lg rc-search-btn px-4 text-nowrap">
+                Search Weather
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-top border-light border-opacity-25">
+          <span class="small text-light me-2">Quick Select:</span>
+          <div class="d-inline-flex flex-wrap gap-2 mt-1">
+            {% for city in cities %}
+            <button type="button" class="btn btn-sm rc-city-btn" data-city="{{ city }}">{{ city }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Initial Prompt with Realistic Rainy Weather Photo -->
+    <section id="rainAlertIntro" class="rc-card p-4 mb-4">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+          <h2 class="h5 fw-bold mb-2">Forecast-Based Rain Alerts for India</h2>
+          <p class="text-secondary mb-3">
+            Search any Indian location above to inspect upcoming forecast rainfall status, rain probability, expected rainfall volume, and weather conditions based directly on live API data.
+          </p>
+          <div class="row g-2 small">
+            <div class="col-sm-6">
+              <div class="rc-soft-card py-2 px-3">
+                <i class="bi bi-cloud-rain-heavy text-primary me-2" aria-hidden="true"></i><strong>Heavy / Moderate / Light Rain</strong>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="rc-soft-card py-2 px-3">
+                <i class="bi bi-sun text-primary me-2" aria-hidden="true"></i><strong>No Rain Expected</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <img
+            src="{{ url_for('static', filename='images/rain-monsoon.jpg') }}"
+            alt="Monsoon rain clouds gathering over lush green Indian hills"
+            class="rc-side-photo"
+          >
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Indicator -->
+    <div id="rainAlertLoading" class="text-center py-5 d-none">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Checking rain alert...</span>
+      </div>
+      <p class="mt-2 text-secondary fw-medium">Checking live weather and upcoming rainfall alerts...</p>
+    </div>
+
+    <!-- Error Message -->
+    <div id="rainAlertError" class="alert alert-danger d-none" role="alert"></div>
+
+    <!-- Data Source Notice -->
+    <div id="rainAlertNotice" class="alert alert-info d-none" role="alert"></div>
+
+    <!-- Rain Alert Dashboard -->
+    <section id="rainAlertDashboard" class="d-none">
+      <!-- Main Alert Status Card + Photo -->
+      <div class="rc-card p-4 mb-4">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-8">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h2 id="alertCityTitle" class="h4 fw-bold mb-1">Location, India</h2>
+                <p id="alertForecastPeriod" class="small text-muted mb-0"></p>
+              </div>
+              <span id="alertStatusBadge" class="badge fs-6 px-3 py-2">--</span>
+            </div>
+
+            <div class="rc-soft-card mb-3 d-flex align-items-center gap-3">
+              <i id="alertStatusIcon" class="bi bi-cloud-sun fs-2 text-primary flex-shrink-0" aria-hidden="true"></i>
+              <div>
+                <div class="rc-metric-label">Rain Alert Status</div>
+                <div id="alertStatusHeading" class="h5 fw-bold mb-1">--</div>
+                <div id="alertMessageText" class="small text-secondary mb-0">--</div>
+              </div>
+            </div>
+
+            <p id="alertRainfallNote" class="small text-muted mb-0"></p>
+          </div>
+          <div class="col-lg-4">
+            <img
+              src="{{ url_for('static', filename='images/rain-drops.jpg') }}"
+              alt="Fresh raindrops on a green leaf during rainfall"
+              class="rc-side-photo"
+            >
+          </div>
+        </div>
+      </div>
+
+      <!-- Simple Alert Information Cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-lg">
+          <div class="rc-metric-card">
+            <div class="rc-metric-label"><i class="bi bi-cloud-sun text-primary me-1" aria-hidden="true"></i>Condition</div>
+            <div id="alertCondition" class="h6 fw-bold mt-1 mb-0">--</div>
+            <div class="small text-muted mt-1">Current weather</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+          <div class="rc-metric-card">
+            <div class="rc-metric-label"><i class="bi bi-umbrella text-primary me-1" aria-hidden="true"></i>Rain Probability</div>
+            <div id="alertRainProb" class="rc-metric-value">--</div>
+            <div class="small text-muted mt-1">Forecast peak</div>
+          </div>
+        </div>
+        <div id="alertRainfallCardCol" class="col-6 col-md-4 col-lg">
+          <div class="rc-metric-card">
+            <div class="rc-metric-label"><i class="bi bi-cloud-rain-heavy text-primary me-1" aria-hidden="true"></i>Expected Rainfall</div>
+            <div id="alertRainfallMm" class="rc-metric-value">--</div>
+            <div class="small text-muted mt-1">Forecast period</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+          <div class="rc-metric-card">
+            <div class="rc-metric-label"><i class="bi bi-thermometer-half text-primary me-1" aria-hidden="true"></i>Temperature</div>
+            <div id="alertTemp" class="rc-metric-value">--</div>
+            <div class="small text-muted mt-1">Live reading</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+          <div class="rc-metric-card">
+            <div class="rc-metric-label"><i class="bi bi-droplet text-primary me-1" aria-hidden="true"></i>Humidity &amp; Wind</div>
+            <div id="alertHumidityWind" class="h6 fw-bold mt-1 mb-0">--</div>
+            <div class="small text-muted mt-1">Live readings</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Official Indian Weather Alerts & IMD Doppler Radar -->
+      <section id="imdInfoSection" class="rc-card p-4 mb-4 d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <span class="badge bg-primary mb-1">India Meteorological Department &amp; NDMA</span>
+            <h3 class="h5 fw-bold mb-0">Official District Alerts &amp; Doppler Radar</h3>
+          </div>
+        </div>
+        <p id="imdNotice" class="small text-muted mb-3"></p>
+        <div id="imdAlerts" class="d-grid gap-2"></div>
+        <div id="imdRadar" class="mt-3 d-none">
+          <p id="imdRadarCaption" class="small fw-semibold mb-2"></p>
+          <a id="imdRadarLink" href="" target="_blank" rel="noopener noreferrer" class="d-inline-block">
+            <img id="imdRadarImage" src="" alt="Latest IMD Doppler weather radar image" class="img-fluid rounded border" style="max-height: 360px;">
+          </a>
+          <p class="small text-muted mt-1 mb-0">Live Doppler weather radar reflectivity from India Meteorological Department (mausam.imd.gov.in).</p>
+        </div>
+        <div id="imdRadarMapSection" class="mt-3 d-none">
+          <h4 class="h6 fw-semibold">Radar map overlay</h4>
+          <div id="imdRadarMap" class="rc-radar-map" aria-label="Map with IMD radar overlay"></div>
+          <p class="small text-muted mt-1 mb-0">Map tiles: OpenStreetMap. Radar overlay: IMD.</p>
+        </div>
+      </section>
+
+      <!-- Forecast-Based Alert Breakdown (Provider Forecast Only) -->
+      <div class="rc-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h3 class="h5 fw-bold mb-0">Upcoming 3-Hour Rainfall Windows</h3>
+          </div>
+          <span id="alertForecastSource" class="small text-muted"></span>
+        </div>
+        <div id="alertSlotsGrid" class="row g-3"></div>
+      </div>
+
+      <!-- Separate Machine Learning Current-Conditions Reference -->
+      <div class="rc-ml-highlight p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <span class="badge bg-primary mb-1">ML Current-Conditions Reference</span>
+            <h3 class="h6 fw-bold mb-0">Machine Learning Assessment (Current Weather)</h3>
+          </div>
+          <span id="alertMlBadge" class="rc-badge-clear">--</span>
+        </div>
+        <p id="alertMlSummary" class="text-secondary small mb-0"></p>
+      </div>
+    </section>
+  </main>
+
+  {% include '_footer.html' %}
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Forecast - Meghdoot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% include '_header.html' %}
+
+  <main class="container my-4">
+    <!-- Forecast Search Header with Natural Weather Photograph -->
+    <section
+      class="rc-hero-photo mb-4"
+      style="background-image: url('{{ url_for('static', filename='images/forecast-sky.jpg') }}');"
+    >
+      <div class="rc-hero-inner">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-6">
+            <h1 class="h2 fw-bold mb-1">Weather Forecast</h1>
+            <p class="rc-hero-subtitle mb-0">Check upcoming weather conditions for your selected location.</p>
+          </div>
+          <div class="col-lg-6">
+            <form id="forecastSearchForm" data-initial-city="{{ selected_city }}" class="d-flex flex-column flex-sm-row gap-2">
+              <div class="rc-search-wrap">
+                <div class="input-group input-group-lg">
+                  <span class="input-group-text bg-white border-end-0 text-muted">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                  </span>
+                  <input
+                    type="text"
+                    id="forecastCityInput"
+                    class="form-control border-start-0"
+                    placeholder="Enter Indian city, town, locality, or PIN code..."
+                    aria-label="Indian location name"
+                    autocomplete="off"
+                    required
+                  >
+                </div>
+                <div id="forecastSuggestions" class="rc-suggestions d-none" role="listbox" aria-label="Indian location suggestions"></div>
+              </div>
+              <button type="submit" class="btn btn-lg rc-search-btn px-4 text-nowrap">
+                Search Weather
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-3 border-top border-light border-opacity-25">
+          <span class="small text-light me-2">Quick Select:</span>
+          <div class="d-inline-flex flex-wrap gap-2 mt-1">
+            {% for city in cities %}
+            <button type="button" class="btn btn-sm rc-city-btn" data-city="{{ city }}">{{ city }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Initial Prompt -->
+    <section id="forecastIntro" class="rc-card p-4 mb-4">
+      <h2 class="h5 fw-bold mb-2">5-Day &amp; Hourly Indian Weather Forecast</h2>
+      <p class="text-secondary mb-0">
+        Search any location above or choose a popular Indian city to view upcoming daily high/low temperatures, 3-hourly forecasts, and current atmospheric details.
+      </p>
+    </section>
+
+    <!-- Loading Indicator -->
+    <div id="forecastLoading" class="text-center py-5 d-none">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading forecast...</span>
+      </div>
+      <p class="mt-2 text-secondary fw-medium">Fetching upcoming weather forecast...</p>
+    </div>
+
+    <!-- Error Alert -->
+    <div id="forecastError" class="alert alert-danger d-none" role="alert"></div>
+
+    <!-- Forecast Notice Banner -->
+    <div id="forecastNotice" class="alert alert-info d-none" role="alert"></div>
+
+    <!-- Forecast Results -->
+    <section id="forecastResults" class="d-none">
+      <!-- Location Title & Navigation Actions -->
+      <div class="rc-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <h2 id="forecastCityTitle" class="h4 fw-bold mb-0">Forecast</h2>
+              <span id="forecastDataSource" class="badge text-bg-light border text-secondary"></span>
+            </div>
+            <p class="small text-muted mb-0">Upcoming 5-day summary and 3-hourly intervals (IST)</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a id="forecastToHomeBtn" href="/" class="btn btn-outline-primary btn-sm px-3 fw-medium">
+              <i class="bi bi-cpu me-1" aria-hidden="true"></i>ML Rain Prediction
+            </a>
+            <a id="forecastToAlertBtn" href="/rain-alert" class="btn btn-primary btn-sm px-3 fw-medium">
+              <i class="bi bi-cloud-rain me-1" aria-hidden="true"></i>Rain Alert
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. 5-Day Weather Forecast -->
+      <div class="rc-card p-4 mb-4">
+        <h3 class="h5 fw-bold mb-3">
+          <i class="bi bi-calendar-week text-primary me-2" aria-hidden="true"></i>5-Day Weather Forecast
+        </h3>
+        <div id="fiveDayForecastGrid" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-3"></div>
+      </div>
+
+      <!-- 2. Hourly Forecast -->
+      <div class="rc-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h3 class="h5 fw-bold mb-0">
+            <i class="bi bi-clock text-primary me-2" aria-hidden="true"></i>Hourly Forecast
+          </h3>
+          <span class="small text-muted">3-hour intervals (IST)</span>
+        </div>
+        <div id="hourlyForecastStrip" class="rc-hourly-scroll"></div>
+      </div>
+
+      <!-- 3. Additional Weather Details -->
+      <div class="rc-card p-4">
+        <h3 class="h5 fw-bold mb-3">
+          <i class="bi bi-sliders text-primary me-2" aria-hidden="true"></i>Additional Weather Details
+        </h3>
+        <div class="row g-3">
+          <div class="col-6 col-md-3">
+            <div class="rc-metric-card">
+              <div class="rc-metric-label"><i class="bi bi-droplet-half text-primary me-1" aria-hidden="true"></i>Humidity</div>
+              <div id="fcHumidity" class="rc-metric-value">--</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="rc-metric-card">
+              <div class="rc-metric-label"><i class="bi bi-wind text-primary me-1" aria-hidden="true"></i>Wind Speed</div>
+              <div id="fcWind" class="rc-metric-value">--</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="rc-metric-card">
+              <div class="rc-metric-label"><i class="bi bi-thermometer-half text-primary me-1" aria-hidden="true"></i>Feels Like</div>
+              <div id="fcFeelsLike" class="rc-metric-value">--</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="rc-metric-card">
+              <div class="rc-metric-label"><i class="bi bi-speedometer2 text-primary me-1" aria-hidden="true"></i>Pressure</div>
+              <div id="fcPressure" class="rc-metric-value">--</div>
+            </div>
+          </div>
+          <div id="fcSunriseCol" class="col-6 col-md-3 d-none">
+            <div class="rc-metric-card">
+              <div class="rc-metric-label"><i class="bi bi-sunrise text-primary me-1" aria-hidden="true"></i>Sunrise</div>
+              <div id="fcSunrise" class="rc-metric-value">--</div>
+            </div>
+          </div>
+          <div id="fcSunsetCol" class="col-6 col-md-3 d-none">
+            <div class="rc-metric-card">
+              <div class="rc-metric-label"><i class="bi bi-sunset text-primary me-1" aria-hidden="true"></i>Sunset</div>
+              <div id="fcSunset" class="rc-metric-value">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  {% include '_footer.html' %}
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
